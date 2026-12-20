@@ -1,0 +1,61 @@
+{
+  "run_id": 2,
+  "model_name": "RandomForestClassifier",
+  "accuracy": 0.9627,
+  "precision": 0.9706,
+  "recall": 0.9437,
+  "f1_score": 0.957,
+  "roc_auc": 0.9941,
+  "confusion_matrix": [
+    [
+      14247,
+      326
+    ],
+    [
+      642,
+      10761
+    ]
+  ],
+  "top_features": [
+    {
+      "feature": "online_boarding",
+      "importance": 0.1848
+    },
+    {
+      "feature": "inflight_wifi_service",
+      "importance": 0.1383
+    },
+    {
+      "feature": "travel_class_Business",
+      "importance": 0.0769
+    },
+    {
+      "feature": "type_of_travel_Personal Travel",
+      "importance": 0.0701
+    },
+    {
+      "feature": "inflight_entertainment",
+      "importance": 0.0575
+    },
+    {
+      "feature": "type_of_travel_Business travel",
+      "importance": 0.0528
+    },
+    {
+      "feature": "seat_comfort",
+      "importance": 0.045
+    },
+    {
+      "feature": "travel_class_Eco",
+      "importance": 0.0379
+    },
+    {
+      "feature": "ease_of_online_booking",
+      "importance": 0.0373
+    },
+    {
+      "feature": "customer_type_Loyal Customer",
+      "importance": 0.0285
+    }
+  ]
+}

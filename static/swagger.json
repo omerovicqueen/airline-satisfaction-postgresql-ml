@@ -1,0 +1,161 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Airline Passenger Satisfaction - PostgreSQL & ML API",
+    "version": "1.0.0",
+    "description": "PostgreSQL (3NF) veritabanı ile Scikit-Learn makine öğrenmesi modelini çift yönlü entegre eden REST API."
+  },
+  "servers": [
+    {
+      "url": "/",
+      "description": "Aktif Sunucu (Lokal / Docker)"
+    }
+  ],
+  "paths": {
+    "/api/health": {
+      "get": {
+        "tags": ["Sistem"],
+        "summary": "API, PostgreSQL ve ML model sağlık kontrolü",
+        "responses": {
+          "200": { "description": "Sistem sağlıklı ve hazır" },
+          "503": { "description": "Veritabanı veya model hazır değil" }
+        }
+      }
+    },
+    "/api/predict": {
+      "post": {
+        "tags": ["Makine Öğrenmesi Tahmin"],
+        "summary": "Yeni yolcu için memnuniyet tahmini yapar ve sonucu PostgreSQL'e kaydeder",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "gender", "customer_type", "age", "type_of_travel", "travel_class",
+                  "flight_distance", "inflight_wifi_service", "departure_arrival_time_convenient",
+                  "ease_of_online_booking", "gate_location", "food_and_drink", "online_boarding",
+                  "seat_comfort", "inflight_entertainment", "onboard_service", "leg_room_service",
+                  "baggage_handling", "checkin_service", "inflight_service", "cleanliness",
+                  "departure_delay_minutes"
+                ],
+                "properties": {
+                  "gender": { "type": "string", "enum": ["Male", "Female"] },
+                  "customer_type": { "type": "string", "enum": ["Loyal Customer", "disloyal Customer"] },
+                  "age": { "type": "integer", "minimum": 0, "maximum": 120 },
+                  "type_of_travel": { "type": "string", "enum": ["Business travel", "Personal Travel"] },
+                  "travel_class": { "type": "string", "enum": ["Business", "Eco", "Eco Plus"] },
+                  "flight_distance": { "type": "integer", "minimum": 0 },
+                  "inflight_wifi_service": { "type": "integer", "minimum": 0, "maximum": 5 },
+                  "departure_arrival_time_convenient": { "type": "integer", "minimum": 0, "maximum": 5 },
+                  "ease_of_online_booking": { "type": "integer", "minimum": 0, "maximum": 5 },
+                  "gate_location": { "type": "integer", "minimum": 0, "maximum": 5 },
+                  "food_and_drink": { "type": "integer", "minimum": 0, "maximum": 5 },
+                  "online_boarding": { "type": "integer", "minimum": 0, "maximum": 5 },
+                  "seat_comfort": { "type": "integer", "minimum": 0, "maximum": 5 },
+                  "inflight_entertainment": { "type": "integer", "minimum": 0, "maximum": 5 },
+                  "onboard_service": { "type": "integer", "minimum": 0, "maximum": 5 },
+                  "leg_room_service": { "type": "integer", "minimum": 0, "maximum": 5 },
+                  "baggage_handling": { "type": "integer", "minimum": 0, "maximum": 5 },
+                  "checkin_service": { "type": "integer", "minimum": 0, "maximum": 5 },
+                  "inflight_service": { "type": "integer", "minimum": 0, "maximum": 5 },
+                  "cleanliness": { "type": "integer", "minimum": 0, "maximum": 5 },
+                  "departure_delay_minutes": { "type": "integer", "minimum": 0 },
+                  "arrival_delay_minutes": { "type": "number", "nullable": true, "minimum": 0 }
+                }
+              },
+              "example": {
+                "gender": "Female",
+                "customer_type": "Loyal Customer",
+                "age": 35,
+                "type_of_travel": "Business travel",
+                "travel_class": "Business",
+                "flight_distance": 1850,
+                "inflight_wifi_service": 5,
+                "departure_arrival_time_convenient": 4,
+                "ease_of_online_booking": 5,
+                "gate_location": 4,
+                "food_and_drink": 4,
+                "online_boarding": 5,
+                "seat_comfort": 5,
+                "inflight_entertainment": 5,
+                "onboard_service": 5,
+                "leg_room_service": 5,
+                "baggage_handling": 5,
+                "checkin_service": 4,
+                "inflight_service": 5,
+                "cleanliness": 5,
+                "departure_delay_minutes": 0,
+                "arrival_delay_minutes": 0
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "Tahmin üretildi ve PostgreSQL veritabanına kaydedildi" },
+          "400": { "description": "Geçersiz veya eksik giriş verisi" }
+        }
+      }
+    },
+    "/api/predictions": {
+      "get": {
+        "tags": ["Makine Öğrenmesi Tahmin"],
+        "summary": "PostgreSQL'de kayıtlı tahmin geçmişini listeler",
+        "parameters": [
+          {
+            "name": "source",
+            "in": "query",
+            "schema": { "type": "string", "enum": ["api_live", "batch_test", "all"], "default": "api_live" },
+            "description": "Tahmin kaynağı filtresi"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": { "type": "integer", "default": 20, "minimum": 1, "maximum": 100 },
+            "description": "Döndürülecek maksimum kayıt sayısı"
+          }
+        ],
+        "responses": {
+          "200": { "description": "Tahmin listesi döndürüldü" }
+        }
+      }
+    },
+    "/api/predictions/{prediction_id}": {
+      "delete": {
+        "tags": ["Makine Öğrenmesi Tahmin"],
+        "summary": "Belirtilen tahmini veritabanından siler",
+        "parameters": [
+          {
+            "name": "prediction_id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "integer" }
+          }
+        ],
+        "responses": {
+          "200": { "description": "Kayıt silindi" },
+          "404": { "description": "Tahmin bulunamadı" }
+        }
+      }
+    },
+    "/api/models": {
+      "get": {
+        "tags": ["Analitik ve Modeller"],
+        "summary": "Eğitilen modellerin performans metriklerini ve en etkili özellikleri getirir",
+        "responses": {
+          "200": { "description": "Model metrikleri listelendi" }
+        }
+      }
+    },
+    "/api/stats": {
+      "get": {
+        "tags": ["Analitik ve Modeller"],
+        "summary": "Veritabanındaki genel kayıt ve memnuniyet istatistiklerini döndürür",
+        "responses": {
+          "200": { "description": "İstatistikler döndürüldü" }
+        }
+      }
+    }
+  }
+}

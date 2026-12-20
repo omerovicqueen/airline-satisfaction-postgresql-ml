@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Havayolu Yolcu Memnuniyeti — PostgreSQL &amp; ML Sistemi</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div>
+        <h1>Havayolu Yolcu Memnuniyeti Tahmin Sistemi</h1>
+        <p class="subtitle">PostgreSQL (3NF) ↔ Scikit-Learn ML ↔ Flask REST API</p>
+      </div>
+      <nav class="topbar-actions" aria-label="Hızlı bağlantılar">
+        <span id="health-badge" class="badge badge-neutral">Kontrol ediliyor...</span>
+        <a href="/apidocs" target="_blank" rel="noopener noreferrer" class="btn btn-outline">
+          Swagger UI (/apidocs)
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- 1. ÖZET KPI KARTLARI -->
+    <section class="kpi-grid" aria-label="Sistem istatistikleri">
+      <article class="card kpi-card">
+        <span class="kpi-label">PostgreSQL Toplam Uçuş</span>
+        <strong id="kpi-total-records" class="kpi-value">—</strong>
+        <span id="kpi-splits" class="kpi-meta">Yükleniyor...</span>
+      </article>
+      <article class="card kpi-card">
+        <span class="kpi-label">Aktif ML Modeli</span>
+        <strong id="kpi-active-model" class="kpi-value">—</strong>
+        <span id="kpi-accuracy" class="kpi-meta">Accuracy: —</span>
+      </article>
+      <article class="card kpi-card">
+        <span class="kpi-label">F1-Score / ROC-AUC</span>
+        <strong id="kpi-f1-auc" class="kpi-value">—</strong>
+        <span id="kpi-db-fetch" class="kpi-meta">DB Çekme: —</span>
+      </article>
+      <article class="card kpi-card">
+        <span class="kpi-label">Canlı API Tahminleri</span>
+        <strong id="kpi-live-count" class="kpi-value">—</strong>
+        <span id="kpi-live-split" class="kpi-meta">Memnun / Memnun Değil</span>
+      </article>
+    </section>
+
+    <!-- 2. CANLI TAHMİN FORMU + SONUÇ KARTI -->
+    <section class="main-grid">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2>Canlı Memnuniyet Tahmini</h2>
+            <p class="muted">Tahmin sonucu yeni yolcu ve uçuş kaydıyla birlikte PostgreSQL'e yazılır.</p>
+          </div>
+          <div class="preset-group">
+            <button type="button" id="preset-satisfied" class="btn btn-sm btn-success-soft">
+              Örnek: Memnun Business
+            </button>
+            <button type="button" id="preset-dissatisfied" class="btn btn-sm btn-danger-soft">
+              Örnek: Gecikmeli Eco
+            </button>
+          </div>
+        </div>
+
+        <form id="predict-form" novalidate>
+          <fieldset class="form-section">
+            <legend>Yolcu ve Uçuş Bilgileri</legend>
+            <div class="form-grid">
+              <div class="field">
+                <label for="gender">Cinsiyet (Gender)</label>
+                <select id="gender" name="gender" required>
+                  <option value="Female">Female (Kadın)</option>
+                  <option value="Male">Male (Erkek)</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="customer_type">Müşteri Tipi (Customer Type)</label>
+                <select id="customer_type" name="customer_type" required>
+                  <option value="Loyal Customer">Loyal Customer (Sadık)</option>
+                  <option value="disloyal Customer">disloyal Customer (Sadık Değil)</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="age">Yaş (Age)</label>
+                <span id="age-hint" class="hint">0 ile 120 arasında tam sayı</span>
+                <input
+                  type="number"
+                  id="age"
+                  name="age"
+                  min="0"
+                  max="120"
+                  step="1"
+                  value="35"
+                  required
+                  aria-describedby="age-hint"
+                  data-error="age-error"
+                >
+                <div id="age-error" class="error-msg">
+                  <span role="img" aria-label="Hata">⚠</span> Yaş 0 ile 120 arasında bir tam sayı olmalıdır.
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="type_of_travel">Seyahat Türü (Type of Travel)</label>
+                <select id="type_of_travel" name="type_of_travel" required>
+                  <option value="Business travel">Business travel (İş)</option>
+                  <option value="Personal Travel">Personal Travel (Kişisel)</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="travel_class">Kabin Sınıfı (Class)</label>
+                <select id="travel_class" name="travel_class" required>
+                  <option value="Business">Business</option>
+                  <option value="Eco Plus">Eco Plus</option>
+                  <option value="Eco">Eco</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="flight_distance">Uçuş Mesafesi (Mil)</label>
+                <span id="dist-hint" class="hint">0 veya daha büyük tam sayı</span>
+                <input
+                  type="number"
+                  id="flight_distance"
+                  name="flight_distance"
+                  min="0"
+                  step="1"
+                  value="1500"
+                  required
+                  aria-describedby="dist-hint"
+                  data-error="dist-error"
+                >
+                <div id="dist-error" class="error-msg">
+                  <span role="img" aria-label="Hata">⚠</span> Uçuş mesafesi 0 veya daha büyük olmalıdır.
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="departure_delay_minutes">Kalkış Gecikmesi (dk)</label>
+                <span id="dep-hint" class="hint">0 veya daha büyük tam sayı</span>
+                <input
+                  type="number"
+                  id="departure_delay_minutes"
+                  name="departure_delay_minutes"
+                  min="0"
+                  step="1"
+                  value="0"
+                  required
+                  aria-describedby="dep-hint"
+                  data-error="dep-error"
+                >
+                <div id="dep-error" class="error-msg">
+                  <span role="img" aria-label="Hata">⚠</span> Kalkış gecikmesi 0 veya daha büyük olmalıdır.
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="arrival_delay_minutes">Varış Gecikmesi (dk — opsiyonel)</label>
+                <span id="arr-hint" class="hint">Boş bırakılabilir (NULL → Medyan doldurma)</span>
+                <input
+                  type="number"
+                  id="arrival_delay_minutes"
+                  name="arrival_delay_minutes"
+                  min="0"
+                  step="1"
+                  value="0"
+                  aria-describedby="arr-hint"
+                  data-error="arr-error"
+                >
+                <div id="arr-error" class="error-msg">
+                  <span role="img" aria-label="Hata">⚠</span> Varış gecikmesi 0 veya daha büyük olmalıdır.
+                </div>
+              </div>
+            </div>
+          </fieldset>
+
+          <fieldset class="form-section">
+            <legend>Uçuş Hizmet Değerlendirme Puanları (0: Uygulanamaz, 1: Çok Kötü – 5: Mükemmel)</legend>
+            <div id="ratings-container" class="ratings-grid"></div>
+          </fieldset>
+
+          <div class="form-actions">
+            <button type="submit" id="submit-btn" class="btn btn-primary">
+              Tahmin Et ve PostgreSQL'e Kaydet
+            </button>
+            <button type="reset" class="btn btn-outline">Formu Sıfırla</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- SAĞ PANEL: TAHMİN SONUCU + ÖZELLİK ÖNEMLERİ -->
+      <aside class="side-stack">
+        <section class="card result-card" aria-live="polite">
+          <h2>Tahmin Sonucu</h2>
+          <div id="prediction-result" class="result-placeholder">
+            Soldaki formu doldurup <strong>"Tahmin Et"</strong> butonuna bastığında ML modelinin
+            canlı tahmini ve PostgreSQL kayıt kimlikleri burada görünecektir.
+          </div>
+        </section>
+
+        <section class="card">
+          <h2>Memnuniyeti En Çok Etkileyen Özellikler</h2>
+          <p class="muted">Aktif Random Forest modelinin özellik önem sıralaması (Feature Importance)</p>
+          <div id="feature-bars" class="feature-bars">Yükleniyor...</div>
+        </section>
+      </aside>
+    </section>
+
+    <!-- 3. MODEL PERFORMANS KARŞILAŞTIRMASI -->
+    <section class="card">
+      <div class="card-header">
+        <div>
+          <h2 id="models-table-caption">Veritabanına Kayıtlı Model Karşılaştırması (model_runs)</h2>
+          <p class="muted">PostgreSQL üzerinden eğitilen modellerin test metrikleri</p>
+        </div>
+      </div>
+
+      <div tabindex="0" role="region" aria-labelledby="models-table-caption" class="table-wrapper">
+        <table class="data-table models-table">
+          <caption class="visually-hidden">Model performans karşılaştırma tablosu</caption>
+          <thead>
+            <tr>
+              <th scope="col">Model</th>
+              <th scope="col">Accuracy</th>
+              <th scope="col">Precision</th>
+              <th scope="col">Recall</th>
+              <th scope="col">F1-Score</th>
+              <th scope="col">ROC-AUC</th>
+              <th scope="col">DB Çekme</th>
+              <th scope="col">Durum</th>
+            </tr>
+          </thead>
+          <tbody id="models-tbody">
+            <tr><td colspan="8" class="empty-cell">Yükleniyor...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 4. POSTGRESQL TAHMİN GEÇMİŞİ -->
+    <section class="card">
+      <div class="card-header">
+        <div>
+          <h2 id="predictions-table-caption">PostgreSQL Tahmin Kayıtları (predictions)</h2>
+          <p class="muted">Veritabanına geri yazılan canlı API tahminleri ve toplu test sonuçları</p>
+        </div>
+        <div class="filter-group" role="group" aria-label="Tahmin kaynağı filtresi">
+          <button type="button" class="btn btn-sm btn-primary filter-btn" data-source="api_live">
+            Canlı API Tahminleri
+          </button>
+          <button type="button" class="btn btn-sm btn-outline filter-btn" data-source="batch_test">
+            Toplu Test Sonuçları
+          </button>
+          <button type="button" id="refresh-btn" class="btn btn-sm btn-outline">Yenile</button>
+        </div>
+      </div>
+
+      <div tabindex="0" role="region" aria-labelledby="predictions-table-caption" class="table-wrapper">
+        <table class="data-table predictions-table">
+          <caption class="visually-hidden">Veritabanındaki tahmin geçmişi tablosu</caption>
+          <thead>
+            <tr>
+              <th scope="col">#ID</th>
+              <th scope="col">Yolcu Profili</th>
+              <th scope="col">Sınıf / Seyahat</th>
+              <th scope="col">Mesafe / Gecikme</th>
+              <th scope="col">Tahmin</th>
+              <th scope="col">Güven</th>
+              <th scope="col">Tarih</th>
+              <th scope="col">İşlem</th>
+            </tr>
+          </thead>
+          <tbody id="predictions-tbody">
+            <tr><td colspan="8" class="empty-cell">Yükleniyor...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      Veritabanı ve Makine Öğrenmesi Entegrasyonu Projesi — PostgreSQL · Scikit-Learn · Flask · Docker
+    </div>
+  </footer>
+</body>
+</html>
